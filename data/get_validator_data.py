@@ -198,16 +198,21 @@ def fetch_performance_batch(
 
     return consensus, execution
 
-def classify_counts(details: Dict[int, dict]) -> Tuple[int, int]:
+def classify_counts(details: Dict[int, dict]) -> Tuple[int, int, Dict[str, int]]:
     active = 0
     exited = 0
+    status_counts: Dict[str, int] = {}
     for v in details.values():
-        status = str(v.get("status", "")).lower()
+        status = str(v.get("status", "")).strip().lower() or "unknown"
+        status_counts[status] = status_counts.get(status, 0) + 1
         if status.startswith("active"):
             active += 1
         elif status.startswith("exited"):
             exited += 1
-    return active, exited
+    # sort by count desc, then name
+    status_counts = dict(sorted(status_counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    return active, exited, status_counts
+
 
 def sum_balances(details: Dict[int, dict]) -> Tuple[int, float]:
     total_gwei = 0
@@ -317,7 +322,7 @@ def main():
 
     # Aggregates
     total = len(details_by_index)
-    active, exited = classify_counts(details_by_index)
+    active, exited, status_counts = classify_counts(details_by_index)
     total_bal_gwei, total_bal_eth = sum_balances(details_by_index)
     slashed_count = count_slashings(details_by_index)
     total_wd_gwei, total_wd_eth = sum_total_withdrawals(details_by_index)
@@ -340,6 +345,7 @@ def main():
         "sum_consensus_performancetotal_eth": round(sum_consensus_total_gwei / GWEI_PER_ETH, 9),
         "sum_execution_performanceTotal_wei": sum_exec_total_wei,
         "sum_execution_performanceTotal_eth": round(sum_exec_total_wei / WEI_PER_ETH, 9),
+        "status_counts": status_counts,                                  # <-- NEW
         "validators": {str(k): v for k, v in sorted(details_by_index.items(), key=lambda kv: kv[0])}
     }
 
