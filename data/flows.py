@@ -6,7 +6,7 @@ Adds:
 - **Totals**: total ETH deposited and total ETH withdrawn (top-level in each file).
 - Deposits: sums ETH and counts validators per day from beaconcha.in (by pubkey), filtered by start timestamp.
 - Withdrawals: sums ETH per day from Etherscan v2 beacon withdrawals, counts exits (>= 32 ETH),
-  and computes daily + global avg/min/max/median for withdrawals < 32 ETH.
+  splits daily ETH into <32 and >=32 buckets, and computes daily + global avg/min/max/median for withdrawals < 32 ETH.
 - Cursor-style pagination for Etherscan using (blockNumber, withdrawalIndex) to avoid page*offset limits.
 - Outputs:
     deposits.json         -> {
@@ -23,7 +23,9 @@ Adds:
                                "median_eth_excl_32": "...",
                                "by_day": {
                                    "YYYY-MM-DD": {
-                                       "eth": "...",
+                                       "eth": "...",                 # total
+                                       "eth_below_32": "...",        # NEW
+                                       "eth_above_32": "...",        # NEW (>= 32)
                                        "validators_exited": N,
                                        "avg_eth_excl_32": "...",
                                        "withdrawals_excl_32": N,
@@ -262,7 +264,7 @@ def fetch_withdrawals_per_day_cursor(
     page_size: int = PAGE_SIZE_WITHDRAWALS,
     debug: bool = False,
     max_windows: int = 1_000_000
-)
+) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, List[dict]], Dict[str, str]]:
     if not etherscan_api_key:
         raise ValueError("etherscan_api_key required")
 
@@ -359,14 +361,18 @@ def fetch_withdrawals_per_day_cursor(
             eth = parse_amount_eth_from_etherscan_withdrawal(it)
             rec = agg_by_day.setdefault(day, {
                 "eth": Decimal(0),
+                "eth_below_32": Decimal(0),   # NEW
+                "eth_above_32": Decimal(0),   # NEW (>= 32)
                 "validators_exited": 0,
                 "_sub32_vals": [],
             })
             rec["eth"] += eth
             if eth >= EXIT_THRESHOLD_ETH:
                 rec["validators_exited"] += 1
+                rec["eth_above_32"] += eth     # NEW
             else:
                 rec["_sub32_vals"].append(eth)
+                rec["eth_below_32"] += eth     # NEW
                 global_sub32_vals.append(eth)
                 global_sub32_sum += eth
                 global_sub32_cnt += 1
@@ -391,6 +397,8 @@ def fetch_withdrawals_per_day_cursor(
         med = _median_decimal(vals)
         by_day_out[day] = {
             "eth": str(rec["eth"]),
+            "eth_below_32": str(rec["eth_below_32"]),   # NEW
+            "eth_above_32": str(rec["eth_above_32"]),   # NEW
             "validators_exited": rec["validators_exited"],
             "avg_eth_excl_32": str(avg),
             "withdrawals_excl_32": cnt,
@@ -442,7 +450,9 @@ def fill_zeros(
         else:
             zr = {}
             for k, v in zero_record.items():
-                if k in ("eth", "avg_eth_excl_32", "min_eth_excl_32", "max_eth_excl_32", "median_eth_excl_32"):
+                # treat numeric-string fields as strings
+                if k in ("eth", "eth_below_32", "eth_above_32", "avg_eth_excl_32",
+                         "min_eth_excl_32", "max_eth_excl_32", "median_eth_excl_32"):
                     zr[k] = "0"
                 elif isinstance(v, int):
                     zr[k] = 0
@@ -516,6 +526,8 @@ def main():
         end_day,
         {
             "eth": "0",
+            "eth_below_32": "0",    # NEW
+            "eth_above_32": "0",    # NEW
             "validators_exited": 0,
             "avg_eth_excl_32": "0",
             "withdrawals_excl_32": 0,

@@ -21,6 +21,33 @@ SESSION.headers.update({
     "User-Agent": "validator-scraper/1.4 (+https://beaconcha.in)"
 })
 
+# --- Beacon timing ---
+BEACON_GENESIS_TS = 1606824023        # 2020-12-01T12:00:23Z
+SECONDS_PER_EPOCH = 384               # 32 slots * 12s
+SECONDS_PER_DAY   = 86400
+EPOCH_INF         = 9_223_372_036_854_776_000  # sentinel "infinite" epoch
+
+def _as_int(x, default=0):
+    try:
+        return int(x)
+    except Exception:
+        return default
+
+def compute_active_days(v: dict, now_epoch: int) -> float:
+    """
+    Active time ≈ from activationepoch to min(exitepoch, now) in days.
+    If no valid activation, returns 0.0
+    """
+    act = _as_int(v.get("activationepoch"), -1)
+    if act < 0:
+        return 0.0
+    ex  = _as_int(v.get("exitepoch"), EPOCH_INF)
+    end_epoch = min(ex, now_epoch)
+    if end_epoch <= act:
+        return 0.0
+    seconds = (end_epoch - act) * SECONDS_PER_EPOCH
+    return seconds / SECONDS_PER_DAY
+
 def backoff_sleep(i: int):
     time.sleep(min(2 ** i, 8))
 
@@ -213,7 +240,6 @@ def classify_counts(details: Dict[int, dict]) -> Tuple[int, int, Dict[str, int]]
     status_counts = dict(sorted(status_counts.items(), key=lambda kv: (-kv[1], kv[0])))
     return active, exited, status_counts
 
-
 def sum_balances(details: Dict[int, dict]) -> Tuple[int, float]:
     total_gwei = 0
     for v in details.values():
@@ -234,6 +260,39 @@ def sum_total_withdrawals(details: Dict[int, dict]) -> Tuple[int, float]:
         except Exception:
             continue
     return total_withdrawals_gwei, total_withdrawals_gwei / GWEI_PER_ETH
+
+def sum_balances_split(details: Dict[int, dict]) -> Tuple[int, float, int, float]:
+    """
+    Returns:
+      active_balance_gwei, active_balance_eth,
+      exited_balance_gwei, exited_balance_eth
+    """
+    active_gwei = 0
+    exited_gwei = 0
+
+    for v in details.values():
+        status = str(v.get("status", "")).strip().lower()
+        try:
+            bal_gwei = int(v.get("balance", 0) or 0)
+        except Exception:
+            bal_gwei = 0
+
+        # Still in the active set
+        if status.startswith("active") or status == "exiting":
+            active_gwei += bal_gwei
+
+        # Exited from the active set but funds not fully swept
+        elif status.startswith("exited") or status == "withdrawal_possible":
+            exited_gwei += bal_gwei
+
+        # We intentionally skip "withdrawal_done" (balance should be 0)
+
+    return (
+        active_gwei,
+        active_gwei / GWEI_PER_ETH,
+        exited_gwei,
+        exited_gwei / GWEI_PER_ETH,
+    )
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch validators for a withdrawal address; enrich with details and performance.")
@@ -273,6 +332,7 @@ def main():
             "sum_consensus_performancetotal_eth": 0.0,
             "sum_execution_performanceTotal_wei": 0,
             "sum_execution_performanceTotal_eth": 0.0,
+            "avg_apr_annualized": 0.0,
             "validators": {}
         }
         print(json.dumps(result, indent=2))
@@ -297,7 +357,11 @@ def main():
         batch_size=args.batch_size
     )
 
-    # Attach per-index performance fields
+    # --- compute now_epoch once for APR calc ---
+    now_ts = int(time.time())
+    now_epoch = (now_ts - BEACON_GENESIS_TS) // SECONDS_PER_EPOCH
+
+    # Attach per-index performance fields + APR
     for idx in indices:
         c = consensus_perf.get(idx, {})
         e = exec_perf.get(idx, {})
@@ -320,10 +384,24 @@ def main():
         details_by_index[idx]["execution_performance365d"]       = int(e.get("performance365d", 0) or 0)
         details_by_index[idx]["execution_performanceTotal_wei"]  = int(e.get("performanceTotal", 0) or 0)
 
+        # ---- NEW: Rewards (ETH), active days, annualized APR ----
+        cons_gwei = details_by_index[idx]["consensus_performancetotal_gwei"]
+        exec_wei  = details_by_index[idx]["execution_performanceTotal_wei"]
+        rewards_eth = (cons_gwei / GWEI_PER_ETH) + (exec_wei / WEI_PER_ETH)
+
+        active_days = compute_active_days(details_by_index[idx], now_epoch)
+        denom = (active_days / 365.0)
+        apr_annualized = (rewards_eth / 32.0) / denom if denom > 0 else 0.0
+
+        details_by_index[idx]["rewards_eth_total"] = round(rewards_eth, 9)
+        details_by_index[idx]["active_days"]       = round(active_days, 6)
+        details_by_index[idx]["apr_annualized"]    = round(apr_annualized, 9)
+
     # Aggregates
     total = len(details_by_index)
     active, exited, status_counts = classify_counts(details_by_index)
     total_bal_gwei, total_bal_eth = sum_balances(details_by_index)
+    active_bal_gwei, active_bal_eth, exited_bal_gwei, exited_bal_eth = sum_balances_split(details_by_index)
     slashed_count = count_slashings(details_by_index)
     total_wd_gwei, total_wd_eth = sum_total_withdrawals(details_by_index)
 
@@ -331,21 +409,37 @@ def main():
     sum_consensus_total_gwei = sum(v.get("consensus_performancetotal_gwei", 0) for v in details_by_index.values())
     sum_exec_total_wei       = sum(v.get("execution_performanceTotal_wei", 0)    for v in details_by_index.values())
 
+    # ---- NEW: APR aggregate (validators with active_days > 0) ----
+    apr_vals = [v.get("apr_annualized", 0.0) for v in details_by_index.values() if v.get("active_days", 0) > 0]
+    avg_apr_annualized = (sum(apr_vals) / len(apr_vals)) if apr_vals else 0.0
+
     result = {
         "withdrawal_address": addr,
         "validator_count": total,
         "active_validator_count": active,
         "exited_validator_count": exited,
         "slashed_validator_count": slashed_count,
+
         "total_balance_gwei": total_bal_gwei,
         "total_balance_eth": round(total_bal_eth, 9),
+
+        # Split balances
+        "active_balance_gwei": active_bal_gwei,
+        "active_balance_eth": round(active_bal_eth, 9),
+        "exited_balance_gwei": exited_bal_gwei,
+        "exited_balance_eth": round(exited_bal_eth, 9),
+
         "total_withdrawals_gwei": total_wd_gwei,
         "total_withdrawals_eth": round(total_wd_eth, 9),
+
         "sum_consensus_performancetotal_gwei": sum_consensus_total_gwei,
         "sum_consensus_performancetotal_eth": round(sum_consensus_total_gwei / GWEI_PER_ETH, 9),
         "sum_execution_performanceTotal_wei": sum_exec_total_wei,
         "sum_execution_performanceTotal_eth": round(sum_exec_total_wei / WEI_PER_ETH, 9),
-        "status_counts": status_counts,                                  # <-- NEW
+
+        "avg_apr_annualized": round(avg_apr_annualized, 9),
+
+        "status_counts": status_counts,
         "validators": {str(k): v for k, v in sorted(details_by_index.items(), key=lambda kv: kv[0])}
     }
 
