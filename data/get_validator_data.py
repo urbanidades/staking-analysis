@@ -6,6 +6,7 @@ import time
 from typing import Dict, List, Tuple
 import requests
 
+# API Endpoints
 WC_BASE = "https://beaconcha.in/api/v1/validator/withdrawalCredentials/{addr}"
 DETAILS_URL = "https://beaconcha.in/api/v1/validator"
 CONSENSUS_PERF_URL_TMPL = "https://beaconcha.in/api/v1/validator/{ids}/performance"
@@ -37,6 +38,7 @@ def compute_active_days(v: dict, now_epoch: int) -> float:
     """
     Active time ≈ from activationepoch to min(exitepoch, now) in days.
     If no valid activation, returns 0.0
+    Used to annualize APR calculations.
     """
     act = _as_int(v.get("activationepoch"), -1)
     if act < 0:
@@ -61,7 +63,10 @@ def fetch_indices_for_withdrawal_address(
     api_key: str = None,
     max_pages: int = 10000
 ) -> Tuple[List[int], Dict[int, str]]:
-    """GET /validator/withdrawalCredentials/{address}?limit=&offset="""
+    """
+    Fetch validator indices for a given withdrawal address.
+    Address is parsed at runtime.
+    """
     params_common = {}
     if api_key:
         params_common["apikey"] = api_key
