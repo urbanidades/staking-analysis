@@ -96,7 +96,7 @@ def to_date_utc_from_seconds(sec_like: Any) -> Optional[str]:
     except Exception:
         return None
 
-def _median_decimal(vals: List[Decimal]) -> Decimal:
+def median_decimal(vals: List[Decimal]) -> Decimal:
     if not vals:
         return Decimal(0)
     return Decimal(str(_median(vals)))
@@ -153,7 +153,7 @@ def parse_amount_eth_from_deposit(item: dict) -> Decimal:
                 pass
     return Decimal(0)
 
-# ---------- Beacon: indices+pubkeys for a withdrawal address ----------
+# Beacon: indices+pubkeys for a withdrawal address
 def fetch_indices_and_pubkeys(
     addr: str,
     limit: int = 200,
@@ -201,7 +201,7 @@ def fetch_indices_and_pubkeys(
 
     return sorted(idx_to_pub.keys()), idx_to_pub
 
-# ---------- Beacon: deposits per day ----------
+# Beacon: deposits per day
 def fetch_deposits_per_day(
     pubkeys: List[str],
     start_ts: int,
@@ -256,7 +256,7 @@ def fetch_deposits_per_day(
     # Convert Decimal to string for JSON
     return {k: {"eth": str(v["eth"]), "validators": v["validators"]} for k, v in per_day.items()}
 
-# ---------- Etherscan: withdrawals per day (cursor pagination) ----------
+# Etherscan: withdrawals per day
 def fetch_withdrawals_per_day_cursor(
     address: str,
     etherscan_api_key: str,
@@ -385,7 +385,7 @@ def fetch_withdrawals_per_day_cursor(
         time.sleep(SLEEP_SECS)
         window += 1
 
-    # Finalize per-day stats (avg/min/max/median on <32 ETH)
+    # Finalize per-day stats 
     by_day_out: Dict[str, Dict[str, Any]] = {}
     for day, rec in agg_by_day.items():
         vals: List[Decimal] = rec.pop("_sub32_vals", [])
@@ -394,7 +394,7 @@ def fetch_withdrawals_per_day_cursor(
         avg = (s / cnt) if cnt else Decimal(0)
         mn = min(vals) if cnt else Decimal(0)
         mx = max(vals) if cnt else Decimal(0)
-        med = _median_decimal(vals)
+        med = median_decimal(vals)
         by_day_out[day] = {
             "eth": str(rec["eth"]),
             "eth_below_32": str(rec["eth_below_32"]),   # NEW
@@ -408,20 +408,20 @@ def fetch_withdrawals_per_day_cursor(
         }
 
     # Global stats
-    g_cnt = global_sub32_cnt
-    g_sum = global_sub32_sum
-    g_avg = (g_sum / g_cnt) if g_cnt else Decimal(0)
-    g_min = min(global_sub32_vals) if g_cnt else Decimal(0)
-    g_max = max(global_sub32_vals) if g_cnt else Decimal(0)
-    g_med = _median_decimal(global_sub32_vals)
+    global_count = global_sub32_cnt
+    global_sum = global_sub32_sum
+    global_avg = (global_sum / global_count) if global_count else Decimal(0)
+    global_min = min(global_sub32_vals) if global_count else Decimal(0)
+    global_max = max(global_sub32_vals) if global_count else Decimal(0)
+    global_med = median_decimal(global_sub32_vals)
 
     global_metrics = {
-        "avg_eth_excl_32": str(g_avg),
-        "withdrawals_excl_32": g_cnt,
-        "eth_excl_32": str(g_sum),
-        "min_eth_excl_32": str(g_min),
-        "max_eth_excl_32": str(g_max),
-        "median_eth_excl_32": str(g_med)
+        "avg_eth_excl_32": str(global_avg),
+        "withdrawals_excl_32": global_count,
+        "eth_excl_32": str(global_sum),
+        "min_eth_excl_32": str(global_min),
+        "max_eth_excl_32": str(global_max),
+        "median_eth_excl_32": str(global_med)
     }
 
     return by_day_out, raw_by_day, global_metrics
@@ -463,20 +463,20 @@ def fill_zeros(
 
 # ---------- Main ----------
 def main():
-    ap = argparse.ArgumentParser(description="Daily deposits (beaconcha.in) and withdrawals (Etherscan) with cursor pagination, raw dump, daily/global stats, and totals.")
-    ap.add_argument("withdrawal_address", help="0x withdrawal/recipient address")
-    ap.add_argument("--etherscan-api-key", required=True)
-    ap.add_argument("--beacon-api-key", default=None)
-    ap.add_argument("--wc-limit", type=int, default=200)
-    ap.add_argument("--wc-offset", type=int, default=0)
-    ap.add_argument("--deposit-batch-size", type=int, default=100)
-    ap.add_argument("--start-block", type=int, default=START_BLOCK_DEFAULT, help="EL block for withdrawals start (Etherscan)")
-    ap.add_argument("--start-timestamp", type=int, default=START_TS_DEFAULT, help="UTC seconds for deposit cutoff")
-    ap.add_argument("--out-deposits", default="deposits.json")
-    ap.add_argument("--out-withdrawals", default="withdrawals.json")
-    ap.add_argument("--out-withdrawals-raw", default="withdrawals_raw.json")
-    ap.add_argument("--debug", action="store_true")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description="Daily deposits (beaconcha.in) and withdrawals (Etherscan) with cursor pagination, raw dump, daily/global stats, and totals.")
+    parser.add_argument("withdrawal_address", help="ETH1 withdrawal address (0x...) used in withdrawal credentials")
+    parser.add_argument("--etherscan-api-key", required=True)
+    parser.add_argument("--beacon-api-key", default=None)
+    parser.add_argument("--limit", type=int, default=200)
+    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--batch-size", type=int, default=100)
+    parser.add_argument("--start-block", type=int, default=START_BLOCK_DEFAULT, help="EL block for withdrawals start (Etherscan)")
+    parser.add_argument("--start-timestamp", type=int, default=START_TS_DEFAULT, help="UTC seconds for deposit cutoff")
+    parser.add_argument("--out-deposits", required=True, default="deposits.json")
+    parser.add_argument("--out-withdrawals", required=True, default="withdrawals.json")
+    parser.add_argument("--out-withdrawals-raw", default="withdrawals_raw.json")
+    parser.add_argument("--debug", action="store_true")
+    args = parser.parse_args()
 
     addr = args.withdrawal_address.strip().lower()
     if not (addr.startswith("0x") and len(addr) == 42):
@@ -490,8 +490,8 @@ def main():
     # 1) Validators for this withdrawal address
     indices, idx_to_pub = fetch_indices_and_pubkeys(
         addr,
-        limit=args.wc_limit,
-        start_offset=args.wc_offset,
+        limit=args.limit,
+        start_offset=args.offset,
         beacon_api_key=args.beacon_api_key
     )
     pubkeys = [idx_to_pub[i] for i in indices if i in idx_to_pub]
@@ -500,11 +500,11 @@ def main():
     deposits_map = fetch_deposits_per_day(
         pubkeys=pubkeys,
         start_ts=start_ts,
-        batch_size=args.deposit_batch_size,
+        batch_size=args.batch_size,
         beacon_api_key=args.beacon_api_key
     )
 
-    # 3) Withdrawals per day + raw + global metrics via cursor pagination
+    # 3) Withdrawals per day + raw + global metrics
     withdrawals_by_day, withdrawals_raw, withdrawals_global = fetch_withdrawals_per_day_cursor(
         address=addr,
         etherscan_api_key=args.etherscan_api_key,
@@ -513,7 +513,7 @@ def main():
         debug=args.debug
     )
 
-    # 4) Zero-fill (same [start_day, today])
+    # 4) Zero-fill
     deposits_filled = fill_zeros(
         deposits_map,
         start_day,
@@ -526,8 +526,8 @@ def main():
         end_day,
         {
             "eth": "0",
-            "eth_below_32": "0",    # NEW
-            "eth_above_32": "0",    # NEW
+            "eth_below_32": "0",    
+            "eth_above_32": "0",    
             "validators_exited": 0,
             "avg_eth_excl_32": "0",
             "withdrawals_excl_32": 0,
@@ -537,7 +537,7 @@ def main():
         }
     )
 
-    # 5) Totals (Decimal-safe) and save outputs (sorted by day)
+    # 5) Totals and save outputs, sorted by day
     deposits_sorted = {d: deposits_filled[d] for d in sorted(deposits_filled.keys())}
     withdrawals_sorted = {d: withdrawals_filled[d] for d in sorted(withdrawals_filled.keys())}
     withdrawals_raw_sorted = {d: withdrawals_raw[d] for d in sorted(withdrawals_raw.keys())}
@@ -545,7 +545,6 @@ def main():
     total_eth_deposited = str(sum(Decimal(v["eth"]) for v in deposits_sorted.values()))
     total_eth_withdrawn = str(sum(Decimal(v["eth"]) for v in withdrawals_sorted.values()))
 
-    # deposits.json (now includes top-level total)
     deposits_out = {
         "total_eth_deposited": total_eth_deposited,
         "by_day": deposits_sorted
@@ -553,7 +552,7 @@ def main():
     with open(args.out_deposits, "w") as f:
         json.dump(deposits_out, f, indent=2)
 
-    # withdrawals.json (flattened global + total + daily)
+    # withdrawals.json output
     withdrawals_out = {
         "total_eth_withdrawn": total_eth_withdrawn,
         "avg_eth_excl_32": withdrawals_global["avg_eth_excl_32"],

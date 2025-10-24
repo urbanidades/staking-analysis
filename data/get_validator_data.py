@@ -26,7 +26,7 @@ SESSION.headers.update({
 BEACON_GENESIS_TS = 1606824023        # 2020-12-01T12:00:23Z
 SECONDS_PER_EPOCH = 384               # 32 slots * 12s
 SECONDS_PER_DAY   = 86400
-EPOCH_INF         = 9_223_372_036_854_776_000  # sentinel "infinite" epoch
+EPOCH_INF         = 9_223_372_036_854_776_000  # "infinite" epoch
 
 def _as_int(x, default=0):
     try:
@@ -389,7 +389,7 @@ def main():
         details_by_index[idx]["execution_performance365d"]       = int(e.get("performance365d", 0) or 0)
         details_by_index[idx]["execution_performanceTotal_wei"]  = int(e.get("performanceTotal", 0) or 0)
 
-        # Rewards (ETH), active days, annualized APR ----
+        # Rewards (ETH)
         cons_gwei = details_by_index[idx]["consensus_performancetotal_gwei"]
         exec_wei  = details_by_index[idx]["execution_performanceTotal_wei"]
         rewards_eth = (cons_gwei / GWEI_PER_ETH) + (exec_wei / WEI_PER_ETH)
