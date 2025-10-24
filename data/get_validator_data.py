@@ -302,11 +302,11 @@ def sum_balances_split(details: Dict[int, dict]) -> Tuple[int, float, int, float
 def main():
     parser = argparse.ArgumentParser(description="Fetch validators for a withdrawal address; enrich with details and performance.")
     parser.add_argument("address", help="ETH1 withdrawal address (0x...) used in withdrawal credentials")
-    parser.add_argument("--limit", type=int, default=200, help="Page size for the withdrawal-credentials listing (max 200).")
+    parser.add_argument("--limit", type=int, default=200, help="Page size for the validators details post request (max 200)")
     parser.add_argument("--offset", type=int, default=0, help="Starting offset for the withdrawal-credentials listing.")
-    parser.add_argument("--batch-size", type=int, default=100, help="POST batch size for /api/v1/validator (max 200).")
-    parser.add_argument("--api-key", default=None, help="Optional beaconcha.in API key.")
-    parser.add_argument("--out", default=None, help="Optional output JSON file.")
+    parser.add_argument("--batch-size", type=int, default=100, help="Page size for performance requests (max 100).")
+    parser.add_argument("--api-key", default=None, help="Beaconcha.in API key.")
+    parser.add_argument("--out", required=True, help="Output JSON file.")
     args = parser.parse_args()
 
     addr = args.address.strip().lower()
@@ -366,7 +366,7 @@ def main():
     now_ts = int(time.time())
     now_epoch = (now_ts - BEACON_GENESIS_TS) // SECONDS_PER_EPOCH
 
-    # Attach per-index performance fields + APR
+    # Attach per-index rewards fields + APR
     for idx in indices:
         c = consensus_perf.get(idx, {})
         e = exec_perf.get(idx, {})
@@ -389,7 +389,7 @@ def main():
         details_by_index[idx]["execution_performance365d"]       = int(e.get("performance365d", 0) or 0)
         details_by_index[idx]["execution_performanceTotal_wei"]  = int(e.get("performanceTotal", 0) or 0)
 
-        # ---- NEW: Rewards (ETH), active days, annualized APR ----
+        # Rewards (ETH), active days, annualized APR ----
         cons_gwei = details_by_index[idx]["consensus_performancetotal_gwei"]
         exec_wei  = details_by_index[idx]["execution_performanceTotal_wei"]
         rewards_eth = (cons_gwei / GWEI_PER_ETH) + (exec_wei / WEI_PER_ETH)
@@ -410,11 +410,11 @@ def main():
     slashed_count = count_slashings(details_by_index)
     total_wd_gwei, total_wd_eth = sum_total_withdrawals(details_by_index)
 
-    # Performance total sums
+    # Rewards total sums
     sum_consensus_total_gwei = sum(v.get("consensus_performancetotal_gwei", 0) for v in details_by_index.values())
     sum_exec_total_wei       = sum(v.get("execution_performanceTotal_wei", 0)    for v in details_by_index.values())
 
-    # ---- NEW: APR aggregate (validators with active_days > 0) ----
+    # APR aggregate (validators with active_days > 0) ----
     apr_vals = [v.get("apr_annualized", 0.0) for v in details_by_index.values() if v.get("active_days", 0) > 0]
     avg_apr_annualized = (sum(apr_vals) / len(apr_vals)) if apr_vals else 0.0
 
