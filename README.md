@@ -1,4 +1,4 @@
-[![Open the Dashboard](https://staking-analysis-0xe3c44d4d25172ef2e0cdb9e09189a8ca4ed878f4.streamlit.app/)
+[Open the Dashboard](https://staking-analysis-0xe3c44d4d25172ef2e0cdb9e09189a8ca4ed878f4.streamlit.app/)
 
 ### How to run it on your own machine
 
