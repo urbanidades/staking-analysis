@@ -39,11 +39,11 @@ if IS_DARK:
                          "#F1A340","#E377C2","#9CA3AF","#BCBD22","#17BECF"]
 else:
     TEXT_COLOR        = "#1A1D21"
-    AXIS_TEXT_COLOR   = "#1A1D21"   # axes/titles near-black
-    LEGEND_TEXT_COLOR = "#111111"   # legend labels near-black
+    AXIS_TEXT_COLOR   = "#1A1D21"  
+    LEGEND_TEXT_COLOR = "#111111"   
     BG_COLOR          = "#FFFFFF"
-    CARD_BG           = "#ECEFF3"   # darker card bg for contrast
-    CHART_BG          = "#ECEFF3"   # match chart canvas to card
+    CARD_BG           = "#ECEFF3"   
+    CHART_BG          = "#ECEFF3"  
     BORDER_COLOR      = "#D0D5DC"
     GRID_COLOR        = "#DEE3EA"
     DOMAIN_COLOR      = "#C5CBD3"
@@ -71,9 +71,9 @@ div[data-testid="stVegaLiteChart"] {{
 def apply_chart_theme(c: alt.Chart) -> alt.Chart:
     """Consistent Altair theming in both modes."""
     return (
-        c.configure(background=CHART_BG)          # chart canvas = card bg
-         .configure_view(stroke=None)             # no plot border
-         .configure_range(category=PALETTE_CAT)   # categorical palette
+        c.configure(background=CHART_BG)    
+         .configure_view(stroke=None)             
+         .configure_range(category=PALETTE_CAT)   
          .configure_legend(
              labelColor=LEGEND_TEXT_COLOR,
              titleColor=LEGEND_TEXT_COLOR,
@@ -86,16 +86,15 @@ def apply_chart_theme(c: alt.Chart) -> alt.Chart:
              domainColor=DOMAIN_COLOR
          )
          .configure_title(color=AXIS_TEXT_COLOR)
-         .configure_header(labelColor=AXIS_TEXT_COLOR, titleColor=AXIS_TEXT_COLOR)  # faceting safety
-         .configure_text(color=AXIS_TEXT_COLOR)   # default text marks (e.g., layered text)
+         .configure_header(labelColor=AXIS_TEXT_COLOR, titleColor=AXIS_TEXT_COLOR)  
+         .configure_text(color=AXIS_TEXT_COLOR)   
     )
 
 def render_chart(c: alt.Chart):
-    # IMPORTANT: theme=None disables Streamlit’s built-in theming
     st.altair_chart(apply_chart_theme(c), use_container_width=True, theme=None)
 
 
-# Center all Vega-Lite charts inside their containers
+
 st.markdown("""
 <style>
 div[data-testid="stVegaLiteChart"] {
@@ -107,7 +106,7 @@ div[data-testid="stVegaLiteChart"] {
 
 
 
-# ---------------- Helpers ----------------
+# Helpers 
 def load_json(path: Path):
     with path.open() as f:
         return json.load(f)
@@ -140,7 +139,7 @@ def card(title: str, body_html: str | None = None, chart: alt.Chart | None = Non
             unsafe_allow_html=True,
         )
         if chart is not None:
-            render_chart(chart)  # <-- ensures our theme applies
+            render_chart(chart)  
         else:
             html = (
                 f"<div style='height:{height_px - 56}px;display:flex;align-items:center;"
@@ -156,7 +155,7 @@ def card(title: str, body_html: str | None = None, chart: alt.Chart | None = Non
 
 OUTER_R = 130
 INNER_R = 104
-CANVAS  = 360  # square chart area
+CANVAS  = 360  
 
 def donut_chart(df, angle_field, color_field, legend_title, legend_columns=None, center_text: str | None = None):
     if legend_columns is None:
@@ -188,7 +187,7 @@ def donut_chart(df, angle_field, color_field, legend_title, legend_columns=None,
                 alt.Tooltip("percent:Q", title="Share", format=".1%"),
             ],
         )
-        .properties(width=CANVAS, height=CANVAS)  # legend sits below; canvas stays square
+        .properties(width=CANVAS, height=CANVAS) 
         .configure_view(stroke=None)
     )
 
@@ -207,7 +206,7 @@ def donut_chart(df, angle_field, color_field, legend_title, legend_columns=None,
 
 
 
-# ---------------- Load inputs ----------------
+# Load inputs 
 missing = [str(p) for p in [VALIDATORS_PATH, DEPOSITS_PATH, WITHDRAWALS_PATH] if not p.exists()]
 if missing:
     st.error(f"Missing file(s): {', '.join(missing)}")
@@ -217,10 +216,10 @@ validators = load_json(VALIDATORS_PATH)
 deposits   = load_json(DEPOSITS_PATH)
 withdraws  = load_json(WITHDRAWALS_PATH)
 
-dep_by_day = deposits.get("by_day", {})
-wd_by_day  = withdraws.get("by_day", {})
+deposits_by_day = deposits.get("by_day", {})
+withdrawals_by_day  = withdraws.get("by_day", {})
 
-# ---------------- Lifetime metrics (validators.json) ----------------
+# Lifetime metrics (validators.json)
 total_validators  = int(validators.get("validator_count", 0))
 active_validators = int(validators.get("active_validator_count", 0))
 exited_validators = int(validators.get("exited_validator_count", 0))
@@ -246,18 +245,18 @@ st.markdown(
 st.divider()
 
 
-# ===== Card 1: Validators (pie) =====
-df_vals = pd.DataFrame([
+# Card 1: Validators (pie)
+df_validators = pd.DataFrame([
     {"bucket": "Active", "count": active_validators},
     {"bucket": "Exited", "count": exited_validators},
 ])
-total_vals = df_vals["count"].sum()
-df_vals["percent"] = (df_vals["count"] / total_vals) if total_vals > 0 else 0.0
-chart_vals = donut_chart(df_vals, "count", "bucket", "Validators")
-card(f"Validators: {total_validators:,}", chart=chart_vals)
+total_validators = df_validators["count"].sum()
+df_validators["percent"] = (df_validators["count"] / total_validators) if total_validators > 0 else 0.0
+chart_validators = donut_chart(df_validators, "count", "bucket", "Validators")
+card(f"Validators: {total_validators:,}", chart=chart_validators)
 
 
-# ===== Card 2: Staked ETH (pie) =====
+# Card 2: Staked ETH (pie)
 df_staked = pd.DataFrame([
     {"bucket": "Active", "eth": float(active_eth)},
     {"bucket": "Exited (not fully withdrawn)", "eth": float(exited_eth)},
@@ -267,7 +266,7 @@ df_staked["percent"] = (df_staked["eth"] / total_staked_float) if total_staked_f
 chart_staked = donut_chart(df_staked, "eth", "bucket", "Staked ETH")
 card(f"Current Staked ETH: {total_staked_eth:.4f}", chart=chart_staked)
 
-# ===== Card 3: Rewards (pie) =====
+# Card 3: Rewards (pie)
 df_rewards = pd.DataFrame([
     {"layer": "Consensus Layer", "eth": float(cl_rewards_eth)},
     {"layer": "Execution Layer", "eth": float(el_rewards_eth)},
@@ -277,7 +276,7 @@ df_rewards["percent"] = (df_rewards["eth"] / total_rewards_float) if total_rewar
 chart_rewards = donut_chart(df_rewards, "eth", "layer", "Lifetime Rewards")
 card(f"Rewards: {total_rewards_eth:.4f} ETH", chart=chart_rewards)
 
-# ===== Card: Slashing (left) + APR (right) =====
+# Card: Slashing (left) + APR (right)
 col_left, col_right = st.columns(2, gap="large")
 
 with col_left:
@@ -285,7 +284,7 @@ with col_left:
     card("Lifetime Slashing Events", body_html=slashed_html)
 
 with col_right:
-    apr_frac = float(validators.get("avg_apr_annualized", 0.0))  # fraction, e.g. 0.045
+    apr_frac = float(validators.get("avg_apr_annualized", 0.0))
     apr_html = f"<span style='font-size:96px;font-weight:800;line-height:1'>{apr_frac*100:.2f}%</span>"
     card("APR (Annualized)", body_html=apr_html)
 
@@ -298,36 +297,36 @@ st.markdown(
 )
 st.divider()
 
-# ===== Card 5: Staked Balance Progression (cumulative) =====
+# Card 5: Staked Balance Progression (cumulative)
 # Build daily frames
-df_dep = (
+df_deposits = (
     pd.DataFrame([{"day": parse_day(d), "deposits_eth": float(dec(v.get("eth", "0")))}
-                  for d, v in dep_by_day.items()])
-    if dep_by_day else pd.DataFrame(columns=["day", "deposits_eth"])
+                  for d, v in deposits_by_day.items()])
+    if deposits_by_day else pd.DataFrame(columns=["day", "deposits_eth"])
 )
-df_wd = (
+df_withdrawals = (
     pd.DataFrame([{"day": parse_day(d), "withdrawals_eth": float(dec(v.get("eth", "0")))}
-                  for d, v in wd_by_day.items()])
-    if wd_by_day else pd.DataFrame(columns=["day", "withdrawals_eth"])
+                  for d, v in withdrawals_by_day.items()])
+    if withdrawals_by_day else pd.DataFrame(columns=["day", "withdrawals_eth"])
 )
 
 
-if not (df_dep.empty and df_wd.empty):
+if not (df_deposits.empty and df_withdrawals.empty):
     # date range
     mins, maxs = [], []
-    if not df_dep.empty:
-        mins.append(df_dep["day"].min()); maxs.append(df_dep["day"].max())
-    if not df_wd.empty:
-        mins.append(df_wd["day"].min());  maxs.append(df_wd["day"].max())
+    if not df_deposits.empty:
+        mins.append(df_deposits["day"].min()); maxs.append(df_deposits["day"].max())
+    if not df_withdrawals.empty:
+        mins.append(df_withdrawals["day"].min());  maxs.append(df_withdrawals["day"].max())
     min_day = min(mins); max_day = max(maxs)
 
     # zero-fill
     full = pd.DataFrame({"day": list(daterange(min_day, max_day))})
-    df_dep = full.merge(df_dep, on="day", how="left").fillna({"deposits_eth": 0.0})
-    df_wd  = full.merge(df_wd,  on="day", how="left").fillna({"withdrawals_eth": 0.0})
+    df_deposits = full.merge(df_deposits, on="day", how="left").fillna({"deposits_eth": 0.0})
+    df_withdrawals  = full.merge(df_withdrawals,  on="day", how="left").fillna({"withdrawals_eth": 0.0})
 
     # merge & compute cumulative staked balance
-    df = df_dep.merge(df_wd, on="day", how="left")
+    df = df_deposits.merge(df_withdrawals, on="day", how="left")
     df["day_ts"] = pd.to_datetime(df["day"])
     df = df.sort_values("day_ts")
     df["net_daily_eth"] = df["deposits_eth"] - df["withdrawals_eth"]
@@ -353,25 +352,25 @@ else:
     st.info("No daily deposits/withdrawals data available.")
 
 
-# ===== Card 6: Daily Deposits (select year; full-year daily bars) =====
+# Card 6: Daily Deposits (select year; full-year daily bars)
 # Build deposits-only DF from deposits.json
-df_dep_only = (
+df_deposits_only = (
     pd.DataFrame(
         [{"day": parse_day(d), "deposits_eth": float(dec(v.get("eth", "0")))}
-         for d, v in dep_by_day.items()]
+         for d, v in deposits_by_day.items()]
     )
-    if dep_by_day else pd.DataFrame(columns=["day", "deposits_eth"])
+    if deposits_by_day else pd.DataFrame(columns=["day", "deposits_eth"])
 )
 
-if df_dep_only.empty:
+if df_deposits_only.empty:
     st.info("No deposits data available.")
 else:
     # Add helpers
-    df_dep_only["day_ts"] = pd.to_datetime(df_dep_only["day"])
-    df_dep_only["year"] = df_dep_only["day_ts"].dt.year
+    df_deposits_only["day_ts"] = pd.to_datetime(df_deposits_only["day"])
+    df_deposits_only["year"] = df_deposits_only["day_ts"].dt.year
 
     # Year options: most recent first
-    years_desc = sorted(df_dep_only["year"].unique(), reverse=True)
+    years_desc = sorted(df_deposits_only["year"].unique(), reverse=True)
     sel_year = st.selectbox("Deposits — select year:", years_desc, index=0, key="dep_year_select")
 
     # Build full list of days in selected year (zero-fill)
@@ -380,11 +379,11 @@ else:
     all_days = pd.DataFrame({"day": list(daterange(start_date, end_date))})
 
     # Filter deposits for selected year and merge to full day list
-    year_data = df_dep_only[df_dep_only["year"] == sel_year][["day", "deposits_eth"]]
+    year_data = df_deposits_only[df_deposits_only["year"] == sel_year][["day", "deposits_eth"]]
     df_year = all_days.merge(year_data, on="day", how="left").fillna({"deposits_eth": 0.0})
     df_year["day_ts"] = pd.to_datetime(df_year["day"])
 
-    # NEW: estimated new validators from ETH/32
+    # Estimated new validators from ETH/32
     df_year["new_validators_est"] = df_year["deposits_eth"] / 32.0
 
     # Daily bars across the year
@@ -406,39 +405,39 @@ else:
     card(f"Daily Deposits — {sel_year}", chart=dep_bars_year_daily)
 
 
-# ===== Card 7: Daily Withdrawals < 32 ETH (select year; full-year daily bars) =====
-df_wd_below32 = (
+# Card 7: Daily Withdrawals < 32 ETH (select year)
+df_withdrawals_below32 = (
     pd.DataFrame(
         [{"day": parse_day(d), "withdrawals_eth_below_32": float(dec(v.get("eth_below_32", "0")))}
-         for d, v in wd_by_day.items()]
+         for d, v in withdrawals_by_day.items()]
     )
-    if wd_by_day else pd.DataFrame(columns=["day", "withdrawals_eth_below_32"])
+    if withdrawals_by_day else pd.DataFrame(columns=["day", "withdrawals_eth_below_32"])
 )
 
-if df_wd_below32.empty:
+if df_withdrawals_below32.empty:
     st.info("No withdrawals data available.")
 else:
     # Helpers
-    df_wd_below32["day_ts"] = pd.to_datetime(df_wd_below32["day"])
-    df_wd_below32["year"] = df_wd_below32["day_ts"].dt.year
+    df_withdrawals_below32["day_ts"] = pd.to_datetime(df_withdrawals_below32["day"])
+    df_withdrawals_below32["year"] = df_withdrawals_below32["day_ts"].dt.year
 
-    # Year options: most recent first
-    years_desc_wd = sorted(df_wd_below32["year"].unique(), reverse=True)
-    sel_year_wd = st.selectbox("Withdrawals < 32 ETH — select year:", years_desc_wd, index=0, key="wd_year_select")
+    # Year options
+    years_desc_wd = sorted(df_withdrawals_below32["year"].unique(), reverse=True)
+    sel_year_withdrawals = st.selectbox("Withdrawals < 32 ETH — select year:", years_desc_wd, index=0, key="wd_year_select")
 
     # Full list of days in selected year (zero-fill)
-    start_date_wd = datetime(sel_year_wd, 1, 1).date()
-    end_date_wd   = datetime(sel_year_wd + 1, 1, 1).date() - timedelta(days=1)
-    all_days_wd = pd.DataFrame({"day": list(daterange(start_date_wd, end_date_wd))})
+    start_date_withdrawals = datetime(sel_year_withdrawals, 1, 1).date()
+    end_date_withdrawals   = datetime(sel_year_withdrawals + 1, 1, 1).date() - timedelta(days=1)
+    all_days_wd = pd.DataFrame({"day": list(daterange(start_date_withdrawals, end_date_withdrawals))})
 
     # Merge selected year's withdrawals <32 with full day list
-    year_data_wd = df_wd_below32[df_wd_below32["year"] == sel_year_wd][["day", "withdrawals_eth_below_32"]]
-    df_year_wd = all_days_wd.merge(year_data_wd, on="day", how="left").fillna({"withdrawals_eth_below_32": 0.0})
-    df_year_wd["day_ts"] = pd.to_datetime(df_year_wd["day"])
+    year_data_withdrawals = df_withdrawals_below32[df_withdrawals_below32["year"] == sel_year_withdrawals][["day", "withdrawals_eth_below_32"]]
+    df_withdrawals_year = all_days_wd.merge(year_data_withdrawals, on="day", how="left").fillna({"withdrawals_eth_below_32": 0.0})
+    df_withdrawals_year["day_ts"] = pd.to_datetime(df_withdrawals_year["day"])
 
     # Daily bars across the year
-    wd_bars_year_daily = (
-        alt.Chart(df_year_wd)
+    withdrawals_bars_year_daily = (
+        alt.Chart(df_withdrawals_year)
         .mark_bar()
         .encode(
             x=alt.X("day_ts:T", title="Date", axis=alt.Axis(format="%b", tickCount="month")),
@@ -451,29 +450,29 @@ else:
         .properties(width=1000, height=320)
     )
 
-    card(f"Daily Withdrawals < 32 ETH — {sel_year_wd}", chart=wd_bars_year_daily)
+    card(f"Daily Withdrawals < 32 ETH — {sel_year_withdrawals}", chart=withdrawals_bars_year_daily)
 
-# ===== Card 8: Daily Withdrawls - Validator Exits (≥ 32 ETH; select year; full-year daily bars) =====
-df_wd_above32 = (
+# Card 8: Daily Withdrawls - Validator Exits (≥ 32 ETH; select year; full-year daily bars)
+df_withdrawals_above32 = (
     pd.DataFrame(
         [{
             "day": parse_day(d),
             "withdrawals_eth_above_32": float(dec(v.get("eth_above_32", "0"))),
             "validators_exited": int(v.get("validators_exited", 0))
-        } for d, v in wd_by_day.items()]
+        } for d, v in withdrawals_by_day.items()]
     )
-    if wd_by_day else pd.DataFrame(columns=["day", "withdrawals_eth_above_32", "validators_exited"])
+    if withdrawals_by_day else pd.DataFrame(columns=["day", "withdrawals_eth_above_32", "validators_exited"])
 )
 
-if df_wd_above32.empty:
+if df_withdrawals_above32.empty:
     st.info("No ≥ 32 ETH withdrawals data available.")
 else:
     # Helpers
-    df_wd_above32["day_ts"] = pd.to_datetime(df_wd_above32["day"])
-    df_wd_above32["year"] = df_wd_above32["day_ts"].dt.year
+    df_withdrawals_above32["day_ts"] = pd.to_datetime(df_withdrawals_above32["day"])
+    df_withdrawals_above32["year"] = df_withdrawals_above32["day_ts"].dt.year
 
-    # Year options: most recent first
-    years_desc_exits = sorted(df_wd_above32["year"].unique(), reverse=True)
+    # Year options
+    years_desc_exits = sorted(df_withdrawals_above32["year"].unique(), reverse=True)
     sel_year_exits = st.selectbox(
         "Validator Exits (≥ 32 ETH) — select year:",
         years_desc_exits,
@@ -482,22 +481,22 @@ else:
     )
 
     # Full list of days in selected year (zero-fill)
-    start_date_ex = datetime(sel_year_exits, 1, 1).date()
-    end_date_ex   = datetime(sel_year_exits + 1, 1, 1).date() - timedelta(days=1)
-    all_days_ex = pd.DataFrame({"day": list(daterange(start_date_ex, end_date_ex))})
+    start_date_exits = datetime(sel_year_exits, 1, 1).date()
+    end_date_exits   = datetime(sel_year_exits + 1, 1, 1).date() - timedelta(days=1)
+    all_days_exits = pd.DataFrame({"day": list(daterange(start_date_exits, end_date_exits))})
 
     # Merge selected year's ≥32 ETH withdrawals with full day list
-    year_data_ex = df_wd_above32[df_wd_above32["year"] == sel_year_exits][["day", "withdrawals_eth_above_32", "validators_exited"]]
-    df_year_ex = (
-        all_days_ex
-        .merge(year_data_ex, on="day", how="left")
+    year_data_exits = df_withdrawals_above32[df_withdrawals_above32["year"] == sel_year_exits][["day", "withdrawals_eth_above_32", "validators_exited"]]
+    df_year_exits = (
+        all_days_exits
+        .merge(year_data_exits, on="day", how="left")
         .fillna({"withdrawals_eth_above_32": 0.0, "validators_exited": 0})
     )
-    df_year_ex["day_ts"] = pd.to_datetime(df_year_ex["day"])
+    df_year_exits["day_ts"] = pd.to_datetime(df_year_exits["day"])
 
     # Daily bars across the year (≥32 ETH only)
-    wd_exits_bars_year_daily = (
-        alt.Chart(df_year_ex)
+    withdrawals_exits_bars_year_daily = (
+        alt.Chart(df_year_exits)
         .mark_bar()
         .encode(
             x=alt.X("day_ts:T", title="Date", axis=alt.Axis(format="%b", tickCount="month")),
@@ -511,11 +510,9 @@ else:
         .properties(width=1000, height=320)
     )
 
-    card(f"Daily Withdrawls - Validator Exits — {sel_year_exits}", chart=wd_exits_bars_year_daily)
+    card(f"Daily Withdrawls - Validator Exits — {sel_year_exits}", chart=withdrawals_exits_bars_year_daily)
 
-# =========================
 # Source tables (collapsed)
-# =========================
 st.markdown(
     "<div style='text-align:center; font-size:40px; font-weight:600; "
     "margin-top: 50px; margin-bottom:6px; letter-spacing:.2px;'>Source Tables</div>",
@@ -529,18 +526,18 @@ with st.expander("Validators — source table", expanded=False):
     if not vmap:
         st.info("No validators in validators.json")
     else:
-        df_val = pd.DataFrame.from_dict(vmap, orient="index")
-        df_val.index.name = "_validator_index_key"
-        df_val.reset_index(inplace=True)
+        df_validator = pd.DataFrame.from_dict(vmap, orient="index")
+        df_validator.index.name = "_validator_index_key"
+        df_validator.reset_index(inplace=True)
 
         # Keep exactly one 'validatorindex'
-        if "validatorindex" in df_val.columns:
-            df_val.drop(columns=["_validator_index_key"], inplace=True)
+        if "validatorindex" in df_validator.columns:
+            df_validator.drop(columns=["_validator_index_key"], inplace=True)
         else:
-            df_val.rename(columns={"_validator_index_key": "validatorindex"}, inplace=True)
+            df_validator.rename(columns={"_validator_index_key": "validatorindex"}, inplace=True)
 
         # Safe int for validatorindex
-        df_val["validatorindex"] = pd.to_numeric(df_val["validatorindex"], errors="coerce").fillna(0).astype(int)
+        df_validator["validatorindex"] = pd.to_numeric(df_validator["validatorindex"], errors="coerce").fillna(0).astype(int)
 
         # ---- Guard against Arrow int64 overflow ----
         INT64_MAX = 9223372036854775807  # 2^63 - 1
@@ -555,7 +552,7 @@ with st.expander("Validators — source table", expanded=False):
                 return "∞" if xi >= threshold else str(xi)
             return series.map(_one)
 
-        # 1) Force known epoch fields to strings (∞ if >= sentinel)
+        # 1) Force known epoch fields to strings
         epoch_cols = [
             "activationeligibilityepoch",
             "activationepoch",
@@ -563,45 +560,43 @@ with st.expander("Validators — source table", expanded=False):
             "withdrawableepoch",
         ]
         for col in epoch_cols:
-            if col in df_val.columns:
+            if col in df_validator.columns:
                 # use sentinel threshold so anything >= sentinel displays as ∞
-                df_val[col] = safe_stringify_bigints(df_val[col], threshold=SENTINEL_MIN)
+                df_validator[col] = safe_stringify_bigints(df_validator[col], threshold=SENTINEL_MIN)
 
-        # 2) Generic safety pass: if ANY column has values >= INT64_MAX, stringify that column
-        for col in df_val.columns:
-            if col in ("validatorindex",):  # already safe
+        # 2) Inspect other numeric columns for int64 overflow, convert to string if needed
+        for col in df_validator.columns:
+            if col in ("validatorindex",): 
                 continue
-            s = df_val[col]
-            # Only attempt on plausibly numeric columns
+            s = df_validator[col]
             if s.dtype == "object" or pd.api.types.is_integer_dtype(s) or pd.api.types.is_float_dtype(s):
                 try:
                     vals = pd.to_numeric(s, errors="coerce")
                     if (vals.dropna() >= INT64_MAX).any():
-                        df_val[col] = safe_stringify_bigints(s, threshold=INT64_MAX)
+                        df_validator[col] = safe_stringify_bigints(s, threshold=INT64_MAX)
                 except Exception:
-                    # leave as-is if it can't be inspected
                     pass
 
-        # Helpers for readable ETH fields
+        # Helpers
         def to_num(series, div=1.0):
             return pd.to_numeric(series, errors="coerce").fillna(0.0) / div
 
-        if "balance" in df_val.columns:
-            df_val["balance_eth"] = to_num(df_val["balance"], 1e9)
-        if "total_withdrawals" in df_val.columns:
-            df_val["total_withdrawals_eth"] = to_num(df_val["total_withdrawals"], 1e9)
-        if "consensus_performancetotal_gwei" in df_val.columns:
-            df_val["consensus_rewards_eth"] = to_num(df_val["consensus_performancetotal_gwei"], 1e9)
-        if "execution_performanceTotal_wei" in df_val.columns:
-            df_val["execution_rewards_eth"] = to_num(df_val["execution_performanceTotal_wei"], 1e18)
+        if "balance" in df_validator.columns:
+            df_validator["balance_eth"] = to_num(df_validator["balance"], 1e9)
+        if "total_withdrawals" in df_validator.columns:
+            df_validator["total_withdrawals_eth"] = to_num(df_validator["total_withdrawals"], 1e9)
+        if "consensus_performancetotal_gwei" in df_validator.columns:
+            df_validator["consensus_rewards_eth"] = to_num(df_validator["consensus_performancetotal_gwei"], 1e9)
+        if "execution_performanceTotal_wei" in df_validator.columns:
+            df_validator["execution_rewards_eth"] = to_num(df_validator["execution_performanceTotal_wei"], 1e18)
 
-        if "rewards_eth_total" not in df_val.columns:
-            if {"consensus_rewards_eth", "execution_rewards_eth"} <= set(df_val.columns):
-                df_val["rewards_eth_total"] = df_val["consensus_rewards_eth"] + df_val["execution_rewards_eth"]
+        if "rewards_eth_total" not in df_validator.columns:
+            if {"consensus_rewards_eth", "execution_rewards_eth"} <= set(df_validator.columns):
+                df_validator["rewards_eth_total"] = df_validator["consensus_rewards_eth"] + df_validator["execution_rewards_eth"]
 
-        if "apr_annualized" in df_val.columns:
-            df_val["apr_annualized_pct"] = (
-                pd.to_numeric(df_val["apr_annualized"], errors="coerce").fillna(0.0) * 100.0
+        if "apr_annualized" in df_validator.columns:
+            df_validator["apr_annualized_pct"] = (
+                pd.to_numeric(df_validator["apr_annualized"], errors="coerce").fillna(0.0) * 100.0
             )
 
         # Column order
@@ -612,61 +607,60 @@ with st.expander("Validators — source table", expanded=False):
             "pubkey", "withdrawalcredentials",
             "activationeligibilityepoch", "activationepoch", "exitepoch", "withdrawableepoch",
         ]
-        cols = [c for c in wanted if c in df_val.columns] + [c for c in df_val.columns if c not in wanted]
-        df_val = df_val[cols].sort_values("validatorindex", ascending=True)
+        cols = [c for c in wanted if c in df_validator.columns] + [c for c in df_validator.columns if c not in wanted]
+        df_validator = df_validator[cols].sort_values("validatorindex", ascending=True)
 
-        st.dataframe(df_val, use_container_width=True)
-
-
+        st.dataframe(df_validator, use_container_width=True)
 
 
-# ---------- Daily deposits & withdrawals table ----------
+
+
+#  Daily deposits & withdrawals table 
 with st.expander("Daily deposits & withdrawals — source table", expanded=False):
     # Build frames from JSON maps
-    df_dep_src = (
-        pd.DataFrame([{"day": d, **v} for d, v in dep_by_day.items()])
-        if dep_by_day else pd.DataFrame(columns=["day", "eth", "validators"])
+    df_deposit_src = (
+        pd.DataFrame([{"day": d, **v} for d, v in deposits_by_day.items()])
+        if deposits_by_day else pd.DataFrame(columns=["day", "eth", "validators"])
     )
-    df_wd_src = (
-        pd.DataFrame([{"day": d, **v} for d, v in wd_by_day.items()])
-        if wd_by_day else pd.DataFrame(columns=["day", "eth", "eth_below_32", "eth_above_32",
+    df_withdrawals_src = (
+        pd.DataFrame([{"day": d, **v} for d, v in withdrawals_by_day.items()])
+        if withdrawals_by_day else pd.DataFrame(columns=["day", "eth", "eth_below_32", "eth_above_32",
                                                 "validators_exited", "avg_eth_excl_32",
                                                 "withdrawals_excl_32", "min_eth_excl_32",
                                                 "max_eth_excl_32", "median_eth_excl_32"])
     )
 
-    if df_dep_src.empty and df_wd_src.empty:
+    if df_deposit_src.empty and df_withdrawals_src.empty:
         st.info("No daily flow data.")
     else:
-        # Ensure all numeric fields are numeric
         def numcol(df, col):
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
 
         # Deposits
-        if not df_dep_src.empty:
-            numcol(df_dep_src, "eth")
-            if "validators" in df_dep_src.columns:
-                df_dep_src["validators"] = pd.to_numeric(df_dep_src["validators"], errors="coerce").fillna(0).astype(int)
-            df_dep_src = df_dep_src.rename(columns={"eth": "deposits_eth", "validators": "validators_deposited"})
+        if not df_deposit_src.empty:
+            numcol(df_deposit_src, "eth")
+            if "validators" in df_deposit_src.columns:
+                df_deposit_src["validators"] = pd.to_numeric(df_deposit_src["validators"], errors="coerce").fillna(0).astype(int)
+            df_deposit_src = df_deposit_src.rename(columns={"eth": "deposits_eth", "validators": "validators_deposited"})
 
         # Withdrawals
-        if not df_wd_src.empty:
+        if not df_withdrawals_src.empty:
             for c in ["eth", "eth_below_32", "eth_above_32", "avg_eth_excl_32",
                       "min_eth_excl_32", "max_eth_excl_32", "median_eth_excl_32"]:
-                numcol(df_wd_src, c)
-            if "validators_exited" in df_wd_src.columns:
-                df_wd_src["validators_exited"] = pd.to_numeric(df_wd_src["validators_exited"], errors="coerce").fillna(0).astype(int)
-            df_wd_src = df_wd_src.rename(columns={"eth": "withdrawals_eth"})
+                numcol(df_withdrawals_src, c)
+            if "validators_exited" in df_withdrawals_src.columns:
+                df_withdrawals_src["validators_exited"] = pd.to_numeric(df_withdrawals_src["validators_exited"], errors="coerce").fillna(0).astype(int)
+            df_withdrawals_src = df_withdrawals_src.rename(columns={"eth": "withdrawals_eth"})
 
         # Merge on day (string YYYY-MM-DD), compute net + cumulative
         df_daily = None
-        if df_dep_src.empty:
-            df_daily = df_wd_src.copy()
-        elif df_wd_src.empty:
-            df_daily = df_dep_src.copy()
+        if df_deposit_src.empty:
+            df_daily = df_withdrawals_src.copy()
+        elif df_withdrawals_src.empty:
+            df_daily = df_deposit_src.copy()
         else:
-            df_daily = pd.merge(df_dep_src, df_wd_src, on="day", how="outer")
+            df_daily = pd.merge(df_deposit_src, df_withdrawals_src, on="day", how="outer")
 
         # Fill missing columns with zeros
         for c in ["deposits_eth", "validators_deposited",
